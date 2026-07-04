@@ -1,0 +1,113 @@
+{% extends 'base.html' %}
+{% block title %}{{ employee.get_full_name|default:employee.username }}{% endblock %}
+{% block page_title %}Employee Profile{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Employee Profile</h1>
+    <div class="subtitle">{{ employee.get_full_name|default:employee.username }}</div>
+  </div>
+  <div style="display:flex;gap:10px">
+    <a href="{% url 'employee_list' %}" class="btn btn-ghost">← Back</a>
+    <a href="{% url 'employee_edit' employee.pk %}" class="btn btn-warning">✏️ Edit</a>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 2fr;gap:24px">
+  <!-- Profile Card -->
+  <div>
+    <div class="card" style="text-align:center;padding:32px 24px">
+      <div class="avatar-lg" style="margin:0 auto 16px">
+        {% if employee.profile_picture %}
+          <img src="{{ employee.profile_picture.url }}" alt="Profile"/>
+        {% else %}
+          {{ employee.first_name|first|upper|default:employee.username|first|upper }}
+        {% endif %}
+      </div>
+      <div style="font-size:18px;font-weight:700;margin-bottom:4px">{{ employee.get_full_name|default:employee.username }}</div>
+      <div style="font-size:13px;color:var(--text-muted);margin-bottom:16px">@{{ employee.username }}</div>
+      {% if employee.is_active %}
+      <span class="badge badge-completed">Active</span>
+      {% else %}
+      <span class="badge badge-pending">Inactive</span>
+      {% endif %}
+      <div class="divider"></div>
+      <div style="display:flex;flex-direction:column;gap:12px;text-align:left">
+        <div>
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:2px">Email</div>
+          <div style="font-size:13px;color:var(--text-secondary)">{{ employee.email|default:"—" }}</div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:2px">Phone</div>
+          <div style="font-size:13px;color:var(--text-secondary)">{{ employee.phone|default:"—" }}</div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:2px">Department</div>
+          <div style="font-size:13px;color:var(--text-secondary)">{{ employee.department|default:"—" }}</div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:2px">Date Joined</div>
+          <div style="font-size:13px;color:var(--text-secondary)">{{ employee.date_joined_company|date:"d M Y"|default:"—" }}</div>
+        </div>
+      </div>
+    </div>
+    <!-- Task Stats -->
+    <div class="card" style="margin-top:20px">
+      <div style="font-size:13px;font-weight:700;color:var(--text-muted);margin-bottom:12px">Task Summary</div>
+      <div style="display:flex;justify-content:space-around;text-align:center">
+        <div><div style="font-size:22px;font-weight:800;color:var(--accent)">{{ tasks|length }}</div><div style="font-size:11px;color:var(--text-muted)">Total</div></div>
+        <div><div style="font-size:22px;font-weight:800;color:var(--green)">{{ tasks|dictsort:"status"|dictsortreversed:"status"|first }}</div></div>
+      </div>
+    </div>
+
+    <!-- Password Options (Admin Only) -->
+    {% if user.is_admin_user %}
+    <div class="card" style="margin-top:20px">
+      <div style="font-size:13px;font-weight:700;color:var(--text-muted);margin-bottom:12px">Password Options</div>
+      <form method="post">
+        {% csrf_token %}
+        <div class="form-group" style="margin-bottom:10px">
+          <label class="form-label" style="font-size:11px">New Password</label>
+          <input type="password" name="new_password" class="form-control" placeholder="••••••••" required />
+        </div>
+        <button type="submit" name="reset_password" class="btn btn-primary btn-sm" style="width:100%; justify-content:center;">Update Password</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Tasks -->
+  <div>
+    <div class="card">
+      <h3 style="font-size:15px;font-weight:700;margin-bottom:20px;color:var(--text-secondary)">Assigned Tasks ({{ tasks|length }})</h3>
+      {% if tasks %}
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr><th>Task</th><th>Status</th><th>Priority</th><th>Deadline</th><th>Action</th></tr>
+          </thead>
+          <tbody>
+            {% for task in tasks %}
+            <tr>
+              <td style="font-weight:600;color:var(--text-primary)">{{ task.title }}</td>
+              <td><span class="badge badge-{{ task.status }}">{{ task.get_status_display }}</span></td>
+              <td><span class="badge badge-{{ task.priority }}">{{ task.get_priority_display }}</span></td>
+              <td style="font-size:13px;color:var(--text-muted)">{{ task.deadline|date:"d M Y" }}</td>
+              <td><a href="{% url 'task_detail' task.pk %}" class="btn btn-ghost btn-sm">View</a></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state" style="padding:30px">
+        <div class="empty-icon">📋</div>
+        <p>No tasks assigned to this employee.</p>
+        <a href="{% url 'task_create' %}" class="btn btn-primary" style="margin-top:12px">Assign Task</a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

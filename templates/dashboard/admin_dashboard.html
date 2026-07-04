@@ -1,0 +1,159 @@
+{% extends 'base.html' %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block page_title %}Admin Dashboard{% endblock %}
+
+{% block content %}
+<!-- Premium Banner -->
+<div class="premium-banner animate-slide-up">
+  <div>
+    <h1>Admin Command Center</h1>
+    <div class="subtitle">Here's your comprehensive system overview and team performance metrics.</div>
+  </div>
+  <div class="premium-banner-actions">
+    <a href="{% url 'task_create' %}" class="btn btn-white"><span style="font-size:16px">➕</span> Quick Task</a>
+    <a href="{% url 'employee_list' %}" class="btn btn-ghost" style="color:white; border-color:rgba(255,255,255,0.4)">Team</a>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="stats-grid animate-fade-in delay-100">
+  <div class="stat-card accent hover-glow card-hover-scale">
+    <div class="stat-icon accent">📋</div>
+    <div class="stat-info">
+      <div class="stat-value">{{ total }}</div>
+      <div class="stat-label">Total Tasks</div>
+    </div>
+  </div>
+  <div class="stat-card yellow hover-glow card-hover-scale">
+    <div class="stat-icon yellow">⏳</div>
+    <div class="stat-info">
+      <div class="stat-value">{{ pending }}</div>
+      <div class="stat-label">Pending</div>
+    </div>
+  </div>
+  <div class="stat-card cyan hover-glow card-hover-scale">
+    <div class="stat-icon cyan">🔄</div>
+    <div class="stat-info">
+      <div class="stat-value">{{ in_progress }}</div>
+      <div class="stat-label">In Progress</div>
+    </div>
+  </div>
+  <div class="stat-card green hover-glow card-hover-scale">
+    <div class="stat-icon green">✅</div>
+    <div class="stat-info">
+      <div class="stat-value">{{ completed }}</div>
+      <div class="stat-label">Completed</div>
+    </div>
+  </div>
+  <div class="stat-card red hover-glow card-hover-scale">
+    <div class="stat-icon red">🚨</div>
+    <div class="stat-info">
+      <div class="stat-value">{{ overdue }}</div>
+      <div class="stat-label">Overdue</div>
+    </div>
+  </div>
+  <div class="stat-card accent hover-glow card-hover-scale">
+    <div class="stat-icon accent">👥</div>
+    <div class="stat-info">
+      <div class="stat-value">{{ employee_count }}</div>
+      <div class="stat-label">Employees</div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts -->
+<div class="charts-grid animate-slide-up delay-200">
+  <div class="bento-card hover-glow">
+    <h3 style="margin-bottom:16px;font-size:15px;font-weight:700;color:var(--text-secondary)">Task Status Overview</h3>
+    <div class="chart-container">
+      <canvas id="statusChart"></canvas>
+    </div>
+  </div>
+  <div class="bento-card hover-glow">
+    <h3 style="margin-bottom:16px;font-size:15px;font-weight:700;color:var(--text-secondary)">Tasks by Employee</h3>
+    <div class="chart-container">
+      <canvas id="empChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Tasks -->
+<div class="bento-card hover-glow animate-slide-up delay-300" style="margin-top:24px">
+  <div class="page-header" style="margin-bottom:16px">
+    <h2 style="font-size:16px;font-weight:700;color:var(--text-secondary)">Recent Tasks</h2>
+    <a href="{% url 'task_list' %}" class="btn btn-ghost btn-sm">View All →</a>
+  </div>
+  {% if recent_tasks %}
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Task</th>
+          <th>Assigned To</th>
+          <th>Status</th>
+          <th>Priority</th>
+          <th>Deadline</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for task in recent_tasks %}
+        <tr>
+          <td style="font-weight:600;color:var(--text-primary)">{{ task.title }}</td>
+          <td>{{ task.assigned_to.get_full_name|default:task.assigned_to.username }}</td>
+          <td><span class="badge badge-{{ task.status }}">{{ task.get_status_display }}</span></td>
+          <td><span class="badge badge-{{ task.priority }}">{{ task.get_priority_display }}</span></td>
+          <td class="{% if task.is_overdue %}text-danger fw-700{% else %}text-muted{% endif %}">
+            {{ task.deadline|date:"d M Y H:i" }}
+            {% if task.is_overdue %}<span class="badge badge-overdue animate-pulse" style="margin-left:6px">Overdue</span>{% endif %}
+          </td>
+          <td>
+            <a href="{% url 'task_detail' task.pk %}" class="btn btn-ghost btn-sm">View</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon animate-float">📋</div>
+    <h3>No tasks yet</h3>
+    <p>Create your first task to get started</p>
+    <a href="{% url 'task_create' %}" class="btn btn-primary" style="margin-top:16px">Create Task</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+createDonutChart(
+  'statusChart',
+  ['Pending', 'In Progress', 'Completed'],
+  [{{ pending }}, {{ in_progress }}, {{ completed }}],
+  ['#f59e0b', '#22d3ee', '#10b981']
+);
+
+createBarChart(
+  'empChart',
+  {{ emp_labels|safe }},
+  [
+    {
+      label: 'Total',
+      data: {{ emp_totals|safe }},
+      backgroundColor: 'rgba(99,102,241,0.6)',
+      borderColor: 'rgba(99,102,241,1)',
+      borderWidth: 1,
+    },
+    {
+      label: 'Completed',
+      data: {{ emp_completed|safe }},
+      backgroundColor: 'rgba(16,185,129,0.6)',
+      borderColor: 'rgba(16,185,129,1)',
+      borderWidth: 1,
+    }
+  ]
+);
+</script>
+{% endblock %}

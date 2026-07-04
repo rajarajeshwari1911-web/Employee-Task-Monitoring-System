@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+
+{% block title %}Login{% endblock %}
+
+{% block auth_content %}
+<div class="split-login">
+  <div class="split-login-left">
+    <div class="login-orb orb-1"></div>
+    <div class="login-orb orb-2"></div>
+    <div class="login-hero-content">
+      <h1>Elevate Your Task Management.</h1>
+      <p>Experience an intelligent, real-time platform designed to streamline your workflow and boost productivity. Welcome back to EMP Monitor.</p>
+    </div>
+  </div>
+
+  <div class="split-login-right">
+    <div class="login-form-wrapper">
+      <div class="login-form-header">
+        <div class="logo-circle">⚡</div>
+        <h2>Sign In</h2>
+        <p>Access your dashboard and stay productive</p>
+      </div>
+
+      {% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}error{% else %}info{% endif %}" data-auto-dismiss>
+          {{ message }}
+        </div>
+      {% endfor %}
+
+      <form method="post" id="login-form">
+        {% csrf_token %}
+        <div class="form-group">
+          <label class="form-label" for="id_username">Username</label>
+          <input
+            type="text"
+            name="username"
+            id="id_username"
+            class="form-control"
+            placeholder="Enter your username"
+            required
+            autocomplete="username"
+          />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="id_password">Password</label>
+          <input
+            type="password"
+            name="password"
+            id="id_password"
+            class="form-control"
+            placeholder="Enter your password"
+            required
+            autocomplete="current-password"
+          />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:13px;font-size:15px;margin-top:8px" id="login-btn">
+          Sign In →
+        </button>
+      </form>
+
+      <div style="text-align:center;margin-top:16px;">
+        <a href="{% url 'register' %}" style="font-size:14px;color:var(--accent);font-weight:600">Don't have an account? Register</a>
+      </div>
+
+      <div style="text-align:center;margin-top:24px;font-size:12px;color:var(--text-muted)">
+        Intelligent Real-Time Employee Task Monitoring
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

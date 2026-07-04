@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+{% block title %}Team Chat{% endblock %}
+{% block page_title %}Team Chat{% endblock %}
+
+{% block content %}
+<div class="card chat-container-card hover-glow animate-slide-up">
+    <div class="chat-header">
+        <h2 style="font-size:18px;font-weight:800;color:var(--text-primary);">Common Group Chat</h2>
+        <div class="subtitle" style="font-size:13px;color:var(--text-muted);">Connect with all employees</div>
+    </div>
+
+    <div class="chat-messages" id="chat-messages">
+        <!-- Messages will be loaded here via JS -->
+    </div>
+
+    <div class="chat-input-area">
+        <form id="chat-form" style="display:flex;gap:12px;width:100%">
+            {% csrf_token %}
+            <input type="text" id="chat-input" class="form-control" placeholder="Type your message..." autocomplete="off" required>
+            <button type="submit" class="btn btn-primary" style="flex-shrink:0;">Send 🚀</button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const chatMessages = document.getElementById('chat-messages');
+    const chatForm = document.getElementById('chat-form');
+    const chatInput = document.getElementById('chat-input');
+    let lastMsgId = 0;
+
+    function formatTime(timestamp) {
+        return timestamp;
+    }
+
+    function createMessageElement(msg) {
+        const div = document.createElement('div');
+        div.className = `chat-bubble-wrapper ${msg.is_me ? 'me' : 'them'}`;
+        
+        let headerHtml = '';
+        if (!msg.is_me) {
+            headerHtml = `<div class="chat-sender">${msg.sender_name}</div>`;
+        }
+
+        div.innerHTML = `
+            ${headerHtml}
+            <div class="chat-bubble">
+                ${msg.content}
+                <div class="chat-time">${msg.timestamp}</div>
+            </div>
+        `;
+        return div;
+    }
+
+    function scrollToBottom() {
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function fetchMessages(initial = false) {
+        fetch(`/tasks/chat/api/?last_id=${lastMsgId}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.messages && data.messages.length > 0) {
+                    let isScrolledToBottom = 
+                        chatMessages.scrollHeight - chatMessages.clientHeight <= chatMessages.scrollTop + 50;
+
+                    let added = false;
+                    data.messages.forEach(msg => {
+                        if (msg.id > lastMsgId) {
+                            chatMessages.appendChild(createMessageElement(msg));
+                            lastMsgId = msg.id;
+                            added = true;
+                        }
+                    });
+
+                    if (added && (initial || isScrolledToBottom)) {
+                        scrollToBottom();
+                    }
+                }
+            })
+            .catch(err => console.error("Error fetching chat:", err));
+    }
+
+    chatForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        const content = chatInput.value.trim();
+        if (!content) return;
+        
+        chatInput.value = '';
+        
+        fetch(`/tasks/chat/api/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            },
+            body: JSON.stringify({ content: content })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === 'ok') {
+                fetchMessages();
+            }
+        })
+        .catch(err => console.error("Error posting chat:", err));
+    });
+
+    // Initial fetch
+    fetchMessages(true);
+    // Poll every 3 seconds
+    setInterval(() => fetchMessages(), 3000);
+</script>
+{% endblock %}

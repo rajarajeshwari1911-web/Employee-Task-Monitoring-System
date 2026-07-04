@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% block title %}My Dashboard{% endblock %}
+{% block page_title %}My Dashboard{% endblock %}
+
+{% block content %}
+<!-- Premium Greeting Banner -->
+<div class="premium-banner animate-slide-up">
+  <div>
+    <h1>Welcome back, {{ user.first_name|default:user.username }} 👋</h1>
+    <div class="subtitle">Here's your task overview for today. Stay focused and productive!</div>
+  </div>
+  <div class="premium-banner-actions">
+    <a href="{% url 'task_list' %}" class="btn btn-white"><span style="font-size:16px">📋</span> View All Tasks</a>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="stats-grid animate-fade-in delay-100">
+  <div class="stat-card accent hover-glow card-hover-scale">
+    <div class="stat-icon accent">📋</div>
+    <div class="stat-info">
+      <div class="stat-value">{{ total }}</div>
+      <div class="stat-label">Total Assigned</div>
+    </div>
+  </div>
+  <div class="stat-card yellow hover-glow card-hover-scale">
+    <div class="stat-icon yellow">⏳</div>
+    <div class="stat-info">
+      <div class="stat-value">{{ pending }}</div>
+      <div class="stat-label">Pending</div>
+    </div>
+  </div>
+  <div class="stat-card cyan hover-glow card-hover-scale">
+    <div class="stat-icon cyan">🔄</div>
+    <div class="stat-info">
+      <div class="stat-value">{{ in_progress }}</div>
+      <div class="stat-label">In Progress</div>
+    </div>
+  </div>
+  <div class="stat-card green hover-glow card-hover-scale">
+    <div class="stat-icon green">✅</div>
+    <div class="stat-info">
+      <div class="stat-value">{{ completed }}</div>
+      <div class="stat-label">Completed</div>
+    </div>
+  </div>
+  <div class="stat-card red hover-glow card-hover-scale">
+    <div class="stat-icon red">🚨</div>
+    <div class="stat-info">
+      <div class="stat-value">{{ overdue }}</div>
+      <div class="stat-label">Overdue</div>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Tasks -->
+<div class="bento-card hover-glow animate-slide-up delay-200">
+  <div class="page-header" style="margin-bottom:16px">
+    <h2 style="font-size:16px;font-weight:700;color:var(--text-secondary)">Recent Tasks</h2>
+    <a href="{% url 'task_list' %}" class="btn btn-ghost btn-sm">View All →</a>
+  </div>
+  {% if recent_tasks %}
+  <div class="task-grid animate-slide-up delay-300">
+    {% for task in recent_tasks %}
+    <div class="task-card card-hover-scale priority-{{ task.priority }}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
+        <span class="badge badge-{{ task.status }}">{{ task.get_status_display }}</span>
+        <span class="badge badge-{{ task.priority }}">{{ task.get_priority_display }}</span>
+      </div>
+      <div class="task-card-title">{{ task.title }}</div>
+      <div class="task-card-desc">{{ task.description|default:"No description provided." }}</div>
+      <div class="task-deadline {% if task.is_overdue %}overdue fw-700{% endif %}">
+        📅 {{ task.deadline|date:"d M Y H:i" }}
+        {% if task.is_overdue %} — <strong>OVERDUE</strong>{% endif %}
+      </div>
+      <!-- Progress bar -->
+      <div class="progress-bar-wrap">
+        {% if task.status == 'completed' %}
+          <div class="progress-bar done"></div>
+        {% elif task.status == 'in_progress' %}
+          <div class="progress-bar prog"></div>
+        {% else %}
+          <div class="progress-bar pend"></div>
+        {% endif %}
+      </div>
+      <a href="{% url 'task_detail' task.pk %}" class="btn btn-ghost btn-sm" style="width:100%;justify-content:center;margin-top:12px">
+        View Details →
+      </a>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon animate-float">🎉</div>
+    <h3>No tasks assigned</h3>
+    <p>You have no tasks yet. Check back later.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

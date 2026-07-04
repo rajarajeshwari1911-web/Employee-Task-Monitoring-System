@@ -1,0 +1,166 @@
+{% extends 'base.html' %}
+{% block title %}{{ task.title }}{% endblock %}
+{% block page_title %}Task Detail{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ task.title }}</h1>
+    <div class="subtitle">Created {{ task.created_at|date:"d M Y" }} by {{ task.created_by.get_full_name|default:task.created_by.username }}</div>
+  </div>
+  <div style="display:flex;gap:10px">
+    <a href="{% url 'task_list' %}" class="btn btn-ghost">← Back</a>
+    {% if user.is_admin_user %}
+    <a href="{% url 'task_edit' task.pk %}" class="btn btn-warning">✏️ Edit</a>
+    <a href="{% url 'task_delete' task.pk %}" class="btn btn-danger"
+       onclick="return confirmDelete('Delete this task?')">🗑 Delete</a>
+    {% endif %}
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:24px" class="task-detail-grid">
+  <!-- Left -->
+  <div>
+    <!-- Info Card -->
+    <div class="card" style="margin-bottom:24px">
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px">
+        <span class="badge badge-{{ task.status }}">{{ task.get_status_display }}</span>
+        <span class="badge badge-{{ task.priority }}">{{ task.get_priority_display }}</span>
+        {% if task.is_overdue %}<span class="badge badge-overdue">🚨 Overdue</span>{% endif %}
+      </div>
+
+      <h3 style="font-size:14px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">Description</h3>
+      <p style="color:var(--text-secondary);line-height:1.7;font-size:15px">
+        {{ task.description|default:"No description provided." }}
+      </p>
+
+      <div class="divider"></div>
+
+      <div class="d-grid-2">
+        <div>
+          <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Assigned To</div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <div class="user-avatar" style="width:36px;height:36px;font-size:14px">
+              {{ task.assigned_to.first_name|first|upper|default:task.assigned_to.username|first|upper }}
+            </div>
+            <div>
+              <div style="font-weight:600;color:var(--text-primary)">{{ task.assigned_to.get_full_name|default:task.assigned_to.username }}</div>
+              <div style="font-size:12px;color:var(--text-muted)">{{ task.assigned_to.department|default:"—" }}</div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Deadline</div>
+          <div style="font-size:15px;font-weight:600;{% if task.is_overdue %}color:var(--red){% else %}color:var(--text-primary){% endif %}">
+            {{ task.deadline|date:"d M Y" }}
+          </div>
+          <div style="font-size:13px;color:var(--text-muted)">{{ task.deadline|date:"H:i" }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Update Status (Employee) -->
+    {% if not user.is_admin_user and task.assigned_to == user %}
+    <div class="card" style="margin-bottom:24px">
+      <h3 style="font-size:15px;font-weight:700;margin-bottom:16px;color:var(--text-secondary)">Update Status</h3>
+      <form method="post" id="status-update-form">
+        {% csrf_token %}
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+          <select name="status" class="filter-select" style="flex:1;min-width:160px">
+            <option value="pending" {% if task.status == 'pending' %}selected{% endif %}>⏳ Pending</option>
+            <option value="in_progress" {% if task.status == 'in_progress' %}selected{% endif %}>🔄 In Progress</option>
+            <option value="completed" {% if task.status == 'completed' %}selected{% endif %}>✅ Completed</option>
+          </select>
+          <button type="submit" name="update_status" class="btn btn-success">Update Status</button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+
+    <!-- Progress Notes -->
+    <div class="card">
+      <h3 style="font-size:15px;font-weight:700;margin-bottom:20px;color:var(--text-secondary)">Progress Timeline</h3>
+      {% if progress_notes %}
+      <div class="timeline">
+        {% for note in progress_notes %}
+        <div class="timeline-item">
+          <div class="timeline-dot">📝</div>
+          <div class="timeline-content">
+            <div class="timeline-meta">
+              <strong>{{ note.updated_by.get_full_name|default:note.updated_by.username }}</strong>
+              · {{ note.timestamp|date:"d M Y H:i" }}
+            </div>
+            <div class="timeline-note">{{ note.note }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-state" style="padding:30px">
+        <div class="empty-icon">📝</div>
+        <p>No progress notes yet.</p>
+      </div>
+      {% endif %}
+
+      {% if task.assigned_to == user or user.is_admin_user %}
+      <div class="divider"></div>
+      <h4 style="font-size:14px;font-weight:600;margin-bottom:12px;color:var(--text-secondary)">Add Progress Note</h4>
+      <form method="post">
+        {% csrf_token %}
+        <div class="form-group">
+          <textarea name="note" class="form-control" rows="3"
+                    placeholder="Describe your progress..." required></textarea>
+        </div>
+        <button type="submit" name="add_progress" class="btn btn-primary">Add Note</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Right Sidebar -->
+  <div>
+    <div class="card" style="margin-bottom:20px">
+      <h3 style="font-size:13px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:16px">Task Info</h3>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div>
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:3px">Created By</div>
+          <div style="font-size:14px;color:var(--text-primary)">{{ task.created_by.get_full_name|default:task.created_by.username }}</div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:3px">Created At</div>
+          <div style="font-size:14px;color:var(--text-primary)">{{ task.created_at|date:"d M Y H:i" }}</div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:3px">Last Updated</div>
+          <div style="font-size:14px;color:var(--text-primary)">{{ task.updated_at|date:"d M Y H:i" }}</div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px">Progress</div>
+          <div class="progress-bar-wrap">
+            {% if task.status == 'completed' %}
+              <div class="progress-bar done"></div>
+            {% elif task.status == 'in_progress' %}
+              <div class="progress-bar prog"></div>
+            {% else %}
+              <div class="progress-bar pend"></div>
+            {% endif %}
+          </div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:4px">
+            {% if task.status == 'completed' %}100%{% elif task.status == 'in_progress' %}~65%{% else %}~30%{% endif %}
+          </div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px">Progress Notes</div>
+          <div style="font-size:20px;font-weight:700;color:var(--text-primary)">{{ progress_notes|length }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+@media (max-width: 768px) {
+  .task-detail-grid { grid-template-columns: 1fr !important; }
+}
+</style>
+{% endblock %}

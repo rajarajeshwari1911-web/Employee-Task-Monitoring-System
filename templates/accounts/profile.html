@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+{% block title %}My Profile{% endblock %}
+{% block page_title %}My Profile{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>My Profile</h1>
+    <div class="subtitle">Update your personal information</div>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:280px 1fr;gap:24px;max-width:900px">
+  <!-- Avatar card -->
+  <div class="card" style="text-align:center;padding:32px 24px;height:fit-content">
+    <div class="avatar-lg" style="margin:0 auto 16px">
+      {% if user.profile_picture %}
+        <img src="{{ user.profile_picture.url }}" alt="Profile"/>
+      {% else %}
+        {{ user.first_name|first|upper|default:user.username|first|upper }}
+      {% endif %}
+    </div>
+    <div style="font-size:17px;font-weight:700">{{ user.get_full_name|default:user.username }}</div>
+    <div style="font-size:13px;color:var(--text-muted);margin:4px 0 12px">@{{ user.username }}</div>
+    <span class="badge badge-{{ user.role }}">
+      {% if user.is_admin_user %}🔑 Admin{% else %}👤 Employee{% endif %}
+    </span>
+    <div class="divider"></div>
+    <div style="font-size:12px;color:var(--text-muted)">Member since {{ user.date_joined|date:"M Y" }}</div>
+  </div>
+
+  <!-- Edit form -->
+  <div class="card">
+    <h3 style="font-size:15px;font-weight:700;margin-bottom:20px;color:var(--text-secondary)">Edit Profile</h3>
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <div class="d-grid-2">
+        <div class="form-group">
+          <label class="form-label" for="id_first_name">First Name</label>
+          <input type="text" name="first_name" id="id_first_name" class="form-control"
+                 value="{{ form.first_name.value|default:'' }}"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="id_last_name">Last Name</label>
+          <input type="text" name="last_name" id="id_last_name" class="form-control"
+                 value="{{ form.last_name.value|default:'' }}"/>
+        </div>
+        <div class="form-group" style="grid-column:1/-1">
+          <label class="form-label" for="id_email">Email</label>
+          <input type="email" name="email" id="id_email" class="form-control"
+                 value="{{ form.email.value|default:'' }}"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="id_department">Department</label>
+          <input type="text" name="department" id="id_department" class="form-control"
+                 value="{{ form.department.value|default:'' }}"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="id_phone">Phone</label>
+          <input type="text" name="phone" id="id_phone" class="form-control"
+                 value="{{ form.phone.value|default:'' }}"/>
+        </div>
+        <div class="form-group" style="grid-column:1/-1">
+          <label class="form-label">Profile Picture</label>
+          <input type="file" name="profile_picture" class="form-control" accept="image/*" style="padding:8px"/>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <button type="submit" name="update_profile" class="btn btn-primary">Save Changes</button>
+    </form>
+  </div>
+  
+  <div class="card" style="margin-top:20px">
+    <h3 style="font-size:15px;font-weight:700;margin-bottom:20px;color:var(--text-secondary)">Change Password</h3>
+    <form method="post">
+      {% csrf_token %}
+      <div class="form-group" style="margin-bottom:10px">
+        <label class="form-label" style="font-size:13px">New Password</label>
+        <input type="password" name="new_password" class="form-control" placeholder="••••••••" required />
+      </div>
+      <button type="submit" name="update_password" class="btn btn-primary" style="margin-top:8px">Update Password</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+{% block title %}Employees{% endblock %}
+{% block page_title %}Employee Management{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Employees</h1>
+    <div class="subtitle">{{ employees|length }} employee(s) registered</div>
+  </div>
+  <a href="{% url 'employee_add' %}" class="btn btn-primary">➕ Add Employee</a>
+</div>
+
+<!-- Search -->
+<form method="get" class="filter-row">
+  <div class="search-bar">
+    <span>🔍</span>
+    <input type="text" name="q" value="{{ query }}" placeholder="Search by name or department..."/>
+  </div>
+  <button type="submit" class="btn btn-ghost btn-sm">Search</button>
+  {% if query %}<a href="{% url 'employee_list' %}" class="btn btn-ghost btn-sm">Clear ✕</a>{% endif %}
+</form>
+
+{% if employees %}
+<div class="table-wrapper animate-slide-up delay-100">
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Employee</th>
+        <th>Department</th>
+        <th>Email</th>
+        <th>Phone</th>
+        <th>Tasks</th>
+        <th>Status</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for emp in employees %}
+      <tr>
+        <td style="color:var(--text-muted);font-size:12px">{{ forloop.counter }}</td>
+        <td>
+          <div style="display:flex;align-items:center;gap:10px">
+            <div class="user-avatar" style="width:36px;height:36px;font-size:13px;flex-shrink:0">
+              {% if emp.profile_picture %}
+              <img src="{{ emp.profile_picture.url }}" alt="Avatar"/>
+              {% else %}
+              {{ emp.first_name|first|upper|default:emp.username|first|upper }}
+              {% endif %}
+            </div>
+            <div>
+              <div style="font-weight:600;color:var(--text-primary)">{{ emp.get_full_name|default:emp.username }}</div>
+              <div style="font-size:12px;color:var(--text-muted)">@{{ emp.username }}</div>
+            </div>
+          </div>
+        </td>
+        <td style="color:var(--text-secondary)">{{ emp.department|default:"—" }}</td>
+        <td style="font-size:13px;color:var(--text-secondary)">{{ emp.email|default:"—" }}</td>
+        <td style="font-size:13px;color:var(--text-secondary)">{{ emp.phone|default:"—" }}</td>
+        <td>
+          <span style="font-weight:700;color:var(--accent)">{{ emp.assigned_tasks.count }}</span>
+        </td>
+        <td>
+          {% if emp.is_active %}
+          <span class="badge badge-completed">Active</span>
+          {% else %}
+          <span class="badge badge-pending">Inactive</span>
+          {% endif %}
+        </td>
+        <td>
+          <div style="display:flex;gap:6px">
+            <a href="{% url 'employee_detail' emp.pk %}" class="btn btn-ghost btn-sm" data-tooltip="View">👁</a>
+            <a href="{% url 'employee_edit' emp.pk %}" class="btn btn-warning btn-sm" data-tooltip="Edit">✏️</a>
+            <a href="{% url 'employee_delete' emp.pk %}" class="btn btn-danger btn-sm" data-tooltip="Delete"
+               onclick="return confirmDelete('Delete employee: {{ emp.get_full_name|default:emp.username }}?')">🗑</a>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon">👥</div>
+  <h3>No employees found</h3>
+  <p>{% if query %}Try a different search.{% else %}Add your first employee to get started.{% endif %}</p>
+  <a href="{% url 'employee_add' %}" class="btn btn-primary" style="margin-top:16px">Add Employee</a>
+</div>
+{% endif %}
+{% endblock %}

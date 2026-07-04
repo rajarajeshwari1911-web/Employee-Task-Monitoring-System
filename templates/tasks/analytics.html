@@ -1,0 +1,306 @@
+{% extends 'base.html' %}
+{% block title %}Analytics{% endblock %}
+{% block page_title %}Analytics & Reports{% endblock %}
+
+{% block content %}
+<div class="premium-banner animate-slide-up analytics-banner">
+  <div>
+    <h1>Analytics Command Center</h1>
+    <div class="subtitle">Track team workload, completion momentum, and department-wise performance from one place.</div>
+  </div>
+  <div class="premium-banner-actions">
+    <a href="{% url 'analytics_export_csv' %}" class="btn btn-white"><span style="font-size:16px">📥</span> Download CSV</a>
+  </div>
+</div>
+
+<form method="get" class="filter-row analytics-filter-row">
+  <select name="period" class="filter-select" onchange="this.form.submit()">
+    <option value="all" {% if period == 'all' %}selected{% endif %}>All Time</option>
+    <option value="today" {% if period == 'today' %}selected{% endif %}>Today</option>
+    <option value="week" {% if period == 'week' %}selected{% endif %}>Last 7 Days</option>
+    <option value="month" {% if period == 'month' %}selected{% endif %}>Last 30 Days</option>
+  </select>
+  <div class="analytics-filter-note">
+    Current view: <strong>
+      {% if period == 'today' %}Today{% elif period == 'week' %}Last 7 Days{% elif period == 'month' %}Last 30 Days{% else %}All Time{% endif %}
+    </strong>
+  </div>
+</form>
+
+<div class="stats-grid animate-fade-in delay-100">
+  <div class="stat-card accent">
+    <div class="stat-icon accent">📋</div>
+    <div class="stat-info"><div class="stat-value">{{ total }}</div><div class="stat-label">Total Tasks</div></div>
+  </div>
+  <div class="stat-card green">
+    <div class="stat-icon green">🎯</div>
+    <div class="stat-info"><div class="stat-value">{{ completion_rate }}%</div><div class="stat-label">Completion Rate</div></div>
+  </div>
+  <div class="stat-card cyan">
+    <div class="stat-icon cyan">👥</div>
+    <div class="stat-info"><div class="stat-value">{{ active_with_tasks }}/{{ employee_count }}</div><div class="stat-label">Employees Engaged</div></div>
+  </div>
+  <div class="stat-card red">
+    <div class="stat-icon red">🚨</div>
+    <div class="stat-info"><div class="stat-value">{{ overdue }}</div><div class="stat-label">Overdue Tasks</div></div>
+  </div>
+  <div class="stat-card yellow">
+    <div class="stat-icon yellow">📅</div>
+    <div class="stat-info"><div class="stat-value">{{ due_today }}</div><div class="stat-label">Due Today</div></div>
+  </div>
+  <div class="stat-card accent">
+    <div class="stat-icon accent">🗓</div>
+    <div class="stat-info"><div class="stat-value">{{ due_this_week }}</div><div class="stat-label">Due in 7 Days</div></div>
+  </div>
+</div>
+
+<div class="analytics-summary-grid animate-slide-up delay-200">
+  <div class="bento-card hover-glow">
+    <div class="analytics-card-header">
+      <div>
+        <h3>Task Pipeline</h3>
+        <p>Quick breakdown of current status buckets.</p>
+      </div>
+    </div>
+    <div class="analytics-kpi-list">
+      {% for item in status_summary %}
+      <div class="analytics-kpi-row">
+        <div class="analytics-kpi-label">
+          <span class="badge badge-{{ item.class }}">{{ item.label }}</span>
+        </div>
+        <div class="analytics-kpi-value">{{ item.value }}</div>
+      </div>
+      {% endfor %}
+      <div class="analytics-kpi-row">
+        <div class="analytics-kpi-label"><span class="badge badge-high">High Priority</span></div>
+        <div class="analytics-kpi-value">{{ high_priority }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bento-card hover-glow">
+    <div class="analytics-card-header">
+      <div>
+        <h3>Top Performers</h3>
+        <p>Employees with strongest completion momentum.</p>
+      </div>
+    </div>
+    {% if top_performers %}
+    <div class="analytics-people-list">
+      {% for emp in top_performers %}
+      <div class="analytics-person-row">
+        <div>
+          <div class="analytics-person-name">{{ emp.name }}</div>
+          <div class="analytics-person-meta">{{ emp.department }} • {{ emp.completed }}/{{ emp.total }} completed</div>
+        </div>
+        <div class="analytics-person-score">{{ emp.completion_pct }}%</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state" style="padding:32px 12px">
+      <p>No performer data available.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="bento-card hover-glow">
+    <div class="analytics-card-header">
+      <div>
+        <h3>Needs Attention</h3>
+        <p>Employees carrying the heaviest pending and overdue load.</p>
+      </div>
+    </div>
+    {% if overloaded_employees %}
+    <div class="analytics-people-list">
+      {% for emp in overloaded_employees %}
+      <div class="analytics-person-row danger">
+        <div>
+          <div class="analytics-person-name">{{ emp.name }}</div>
+          <div class="analytics-person-meta">{{ emp.pending }} pending • {{ emp.overdue }} overdue</div>
+        </div>
+        <div class="analytics-person-score">{{ emp.total }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state" style="padding:32px 12px">
+      <p>No workload alerts right now.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="charts-grid analytics-chart-grid animate-slide-up delay-300">
+  <div class="bento-card hover-glow">
+    <h3 class="analytics-section-title">Task Status Distribution</h3>
+    <div class="chart-container"><canvas id="statusPie"></canvas></div>
+  </div>
+  <div class="bento-card hover-glow">
+    <h3 class="analytics-section-title">Priority Mix</h3>
+    <div class="chart-container"><canvas id="priorityChart"></canvas></div>
+  </div>
+  <div class="bento-card hover-glow">
+    <h3 class="analytics-section-title">Employee Output</h3>
+    <div class="chart-container"><canvas id="empBar"></canvas></div>
+  </div>
+  <div class="bento-card hover-glow">
+    <h3 class="analytics-section-title">Department Performance</h3>
+    <div class="chart-container"><canvas id="deptBar"></canvas></div>
+  </div>
+</div>
+
+<div class="d-grid-2 mt-8">
+  <div class="bento-card animate-slide-up">
+    <div class="analytics-card-header">
+      <div>
+        <h3>Per-Employee Breakdown</h3>
+        <p>Task ownership, completion, and overdue signal.</p>
+      </div>
+    </div>
+    {% if emp_data %}
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Employee</th>
+            <th>Department</th>
+            <th>Total</th>
+            <th>Completed</th>
+            <th>In Progress</th>
+            <th>Overdue</th>
+            <th>Rate</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for emp in emp_data %}
+          <tr>
+            <td style="font-weight:600;color:var(--text-primary)">{{ emp.name }}</td>
+            <td>{{ emp.department }}</td>
+            <td>{{ emp.total }}</td>
+            <td><span class="badge badge-completed">{{ emp.completed }}</span></td>
+            <td><span class="badge badge-in_progress">{{ emp.in_progress }}</span></td>
+            <td>
+              {% if emp.overdue %}
+              <span class="badge badge-overdue">{{ emp.overdue }}</span>
+              {% else %}
+              <span class="text-muted">0</span>
+              {% endif %}
+            </td>
+            <td>
+              <div style="display:flex;align-items:center;gap:10px">
+                <div class="progress-bar-wrap" style="flex:1;margin:0">
+                  <div class="progress-bar done" style="width:{{ emp.completion_pct }}%"></div>
+                </div>
+                <span style="font-size:13px;font-weight:700;color:var(--green);min-width:40px">{{ emp.completion_pct }}%</span>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state"><div class="empty-icon">👥</div><p>No employee data to display.</p></div>
+    {% endif %}
+  </div>
+
+  <div class="bento-card animate-slide-up">
+    <div class="analytics-card-header">
+      <div>
+        <h3>Department Snapshot</h3>
+        <p>Compare team size against work delivered.</p>
+      </div>
+    </div>
+    {% if dept_rows %}
+    <div class="analytics-department-list">
+      {% for dept in dept_rows %}
+      <div class="analytics-dept-row">
+        <div>
+          <div class="analytics-person-name">{{ dept.name }}</div>
+          <div class="analytics-person-meta">{{ dept.employees }} employee(s) • {{ dept.tasks }} tasks</div>
+        </div>
+        <div class="analytics-person-score">{{ dept.completion_pct }}%</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-icon">🏢</div>
+      <p>Add employee departments to unlock department analytics.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const empData = {{ emp_data_json|safe }};
+const deptData = {{ dept_rows_json|safe }};
+const priorityData = {{ priority_data_json|safe }};
+
+createDonutChart(
+  'statusPie',
+  ['Pending', 'In Progress', 'Completed'],
+  [{{ pending }}, {{ in_progress }}, {{ completed }}],
+  ['#f59e0b', '#22d3ee', '#10b981']
+);
+
+createDonutChart(
+  'priorityChart',
+  ['High', 'Medium', 'Low'],
+  priorityData,
+  ['#ef4444', '#f59e0b', '#10b981']
+);
+
+createBarChart(
+  'empBar',
+  empData.map(e => e.name),
+  [
+    {
+      label: 'Total',
+      data: empData.map(e => e.total),
+      backgroundColor: 'rgba(99,102,241,0.65)',
+      borderColor: 'rgba(99,102,241,1)',
+      borderWidth: 1,
+    },
+    {
+      label: 'Completed',
+      data: empData.map(e => e.completed),
+      backgroundColor: 'rgba(16,185,129,0.65)',
+      borderColor: 'rgba(16,185,129,1)',
+      borderWidth: 1,
+    },
+    {
+      label: 'Overdue',
+      data: empData.map(e => e.overdue),
+      backgroundColor: 'rgba(239,68,68,0.65)',
+      borderColor: 'rgba(239,68,68,1)',
+      borderWidth: 1,
+    }
+  ]
+);
+
+createBarChart(
+  'deptBar',
+  deptData.map(d => d.name),
+  [
+    {
+      label: 'Tasks',
+      data: deptData.map(d => d.tasks),
+      backgroundColor: 'rgba(2,132,199,0.65)',
+      borderColor: 'rgba(2,132,199,1)',
+      borderWidth: 1,
+    },
+    {
+      label: 'Completed',
+      data: deptData.map(d => d.completed),
+      backgroundColor: 'rgba(16,185,129,0.65)',
+      borderColor: 'rgba(16,185,129,1)',
+      borderWidth: 1,
+    }
+  ]
+);
+</script>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Delete Employee{% endblock %}
+
+{% block content %}
+<div style="max-width:520px;margin:0 auto">
+  <div class="card" style="text-align:center;padding:48px 40px">
+    <div style="font-size:56px;margin-bottom:20px">⚠️</div>
+    <h2 style="font-size:20px;font-weight:700;margin-bottom:12px">Delete Employee</h2>
+    <p style="color:var(--text-secondary);margin-bottom:8px">You are about to permanently delete:</p>
+    <p style="font-size:16px;font-weight:700;color:var(--red);margin-bottom:28px">
+      {{ employee.get_full_name|default:employee.username }}
+    </p>
+    <p style="color:var(--text-muted);font-size:13px;margin-bottom:32px">
+      This action cannot be undone. All associated data will be removed.
+    </p>
+    <form method="post" style="display:flex;gap:12px;justify-content:center">
+      {% csrf_token %}
+      <a href="{% url 'employee_list' %}" class="btn btn-ghost">Cancel</a>
+      <button type="submit" class="btn btn-danger">Yes, Delete</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

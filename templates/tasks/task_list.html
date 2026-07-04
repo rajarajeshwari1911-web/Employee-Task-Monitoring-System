@@ -1,0 +1,219 @@
+{% extends 'base.html' %}
+{% block title %}Tasks{% endblock %}
+{% block page_title %}
+  {% if user.is_admin_user %}All Tasks{% else %}My Tasks{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{% if user.is_admin_user %}All Tasks{% else %}My Tasks{% endif %}</h1>
+    <div class="subtitle">{{ total_tasks }} task(s) found with smarter tracking and board view</div>
+  </div>
+  <div class="task-page-actions">
+    <div class="view-switch">
+      <a href="?q={{ search }}&status={{ status_filter }}&priority={{ priority_filter }}&due={{ due_filter }}&view=list"
+         class="view-pill {% if view_mode == 'list' %}active{% endif %}">List</a>
+      <a href="?q={{ search }}&status={{ status_filter }}&priority={{ priority_filter }}&due={{ due_filter }}&view=board"
+         class="view-pill {% if view_mode == 'board' %}active{% endif %}">Board</a>
+    </div>
+    {% if user.is_admin_user %}
+    <a href="{% url 'task_create' %}" class="btn btn-primary">➕ New Task</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="stats-grid animate-fade-in delay-100">
+  <div class="stat-card accent">
+    <div class="stat-icon accent">📌</div>
+    <div class="stat-info">
+      <div class="stat-value">{{ total_tasks }}</div>
+      <div class="stat-label">Visible Tasks</div>
+    </div>
+  </div>
+  <div class="stat-card yellow">
+    <div class="stat-icon yellow">🔥</div>
+    <div class="stat-info">
+      <div class="stat-value">{{ high_priority_count }}</div>
+      <div class="stat-label">High Priority</div>
+    </div>
+  </div>
+  <div class="stat-card red">
+    <div class="stat-icon red">⏰</div>
+    <div class="stat-info">
+      <div class="stat-value">{{ overdue_count }}</div>
+      <div class="stat-label">Overdue</div>
+    </div>
+  </div>
+  <div class="stat-card cyan">
+    <div class="stat-icon cyan">📆</div>
+    <div class="stat-info">
+      <div class="stat-value">{{ due_soon_count }}</div>
+      <div class="stat-label">Due in 48 Hours</div>
+    </div>
+  </div>
+  <div class="stat-card green">
+    <div class="stat-icon green">✅</div>
+    <div class="stat-info">
+      <div class="stat-value">{{ completion_rate }}%</div>
+      <div class="stat-label">Completion Rate</div>
+    </div>
+  </div>
+</div>
+
+<!-- Filters -->
+<form method="get" class="filter-row">
+  <div class="search-bar">
+    <span>🔍</span>
+    <input type="text" name="q" value="{{ search }}" placeholder="Search tasks..."/>
+  </div>
+  <input type="hidden" name="view" value="{{ view_mode }}">
+  <select name="status" class="filter-select" onchange="this.form.submit()">
+    <option value="">All Status</option>
+    <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending</option>
+    <option value="in_progress" {% if status_filter == 'in_progress' %}selected{% endif %}>In Progress</option>
+    <option value="completed" {% if status_filter == 'completed' %}selected{% endif %}>Completed</option>
+  </select>
+  <select name="priority" class="filter-select" onchange="this.form.submit()">
+    <option value="">All Priority</option>
+    <option value="high" {% if priority_filter == 'high' %}selected{% endif %}>High</option>
+    <option value="medium" {% if priority_filter == 'medium' %}selected{% endif %}>Medium</option>
+    <option value="low" {% if priority_filter == 'low' %}selected{% endif %}>Low</option>
+  </select>
+  <select name="due" class="filter-select" onchange="this.form.submit()">
+    <option value="">Any Deadline</option>
+    <option value="today" {% if due_filter == 'today' %}selected{% endif %}>Due Today</option>
+    <option value="week" {% if due_filter == 'week' %}selected{% endif %}>Next 7 Days</option>
+    <option value="overdue" {% if due_filter == 'overdue' %}selected{% endif %}>Overdue</option>
+  </select>
+  <button type="submit" class="btn btn-ghost btn-sm">Filter</button>
+  <button type="submit" formaction="{% url 'task_export_csv' %}" class="btn btn-success btn-sm">📥 Export CSV</button>
+  {% if search or status_filter or priority_filter or due_filter %}
+  <a href="{% url 'task_list' %}" class="btn btn-ghost btn-sm">Clear ✕</a>
+  {% endif %}
+</form>
+
+{% if tasks %}
+{% if view_mode == 'board' %}
+<div class="kanban-board animate-slide-up delay-100">
+  {% for column in board_columns %}
+  <div class="kanban-column">
+    <div class="kanban-header">
+      <div>
+        <h3>{{ column.label }}</h3>
+        <p>{{ column.tasks|length }} task(s)</p>
+      </div>
+      <span class="badge badge-{{ column.key }}">{{ column.tasks|length }}</span>
+    </div>
+    <div class="kanban-stack">
+      {% for task in column.tasks %}
+      <div class="task-card priority-{{ task.priority }}">
+        <div class="task-card-title">{{ task.title }}</div>
+        {% if task.description %}
+        <div class="task-card-desc">{{ task.description|truncatechars:110 }}</div>
+        {% endif %}
+        <div class="task-card-meta">
+          <span class="badge badge-{{ task.priority }}">{{ task.get_priority_display }}</span>
+          {% if task.is_overdue %}
+          <span class="badge badge-overdue">Overdue</span>
+          {% endif %}
+        </div>
+        {% if user.is_admin_user %}
+        <div class="kanban-assignee">
+          <div class="user-avatar" style="width:30px;height:30px;font-size:11px">
+            {{ task.assigned_to.first_name|first|upper|default:task.assigned_to.username|first|upper }}
+          </div>
+          <div>
+            <div class="kanban-assignee-name">{{ task.assigned_to.get_full_name|default:task.assigned_to.username }}</div>
+            <div class="text-muted" style="font-size:11px">Assigned employee</div>
+          </div>
+        </div>
+        {% endif %}
+        <div class="task-deadline {% if task.is_overdue %}overdue{% endif %}">
+          Deadline: {{ task.deadline|date:"d M Y, H:i" }}
+        </div>
+        <div class="kanban-actions">
+          <a href="{% url 'task_detail' task.pk %}" class="btn btn-ghost btn-sm">View</a>
+          {% if user.is_admin_user %}
+          <a href="{% url 'task_edit' task.pk %}" class="btn btn-warning btn-sm">Edit</a>
+          {% endif %}
+        </div>
+      </div>
+      {% empty %}
+      <div class="kanban-empty">
+        No {{ column.label|lower }} tasks
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="table-wrapper animate-slide-up delay-100">
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Task Title</th>
+        {% if user.is_admin_user %}<th>Assigned To</th>{% endif %}
+        <th>Status</th>
+        <th>Priority</th>
+        <th>Deadline</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for task in tasks %}
+      <tr>
+        <td style="color:var(--text-muted);font-size:12px">{{ forloop.counter }}</td>
+        <td>
+          <div style="font-weight:600;color:var(--text-primary)">{{ task.title }}</div>
+          {% if task.description %}
+          <div style="font-size:12px;color:var(--text-muted);margin-top:2px">{{ task.description|truncatechars:60 }}</div>
+          {% endif %}
+        </td>
+        {% if user.is_admin_user %}
+        <td>
+          <div style="display:flex;align-items:center;gap:8px">
+            <div class="user-avatar" style="width:28px;height:28px;font-size:11px">
+              {{ task.assigned_to.first_name|first|upper|default:task.assigned_to.username|first|upper }}
+            </div>
+            {{ task.assigned_to.get_full_name|default:task.assigned_to.username }}
+          </div>
+        </td>
+        {% endif %}
+        <td><span class="badge badge-{{ task.status }}">{{ task.get_status_display }}</span></td>
+        <td><span class="badge badge-{{ task.priority }}">{{ task.get_priority_display }}</span></td>
+        <td>
+          <span class="{% if task.is_overdue %}text-danger{% else %}text-muted{% endif %}" style="font-size:13px">
+            {{ task.deadline|date:"d M Y" }}<br>
+            <span style="font-size:11px">{{ task.deadline|date:"H:i" }}</span>
+          </span>
+        </td>
+        <td>
+          <div style="display:flex;gap:6px">
+            <a href="{% url 'task_detail' task.pk %}" class="btn btn-ghost btn-sm" data-tooltip="View">👁</a>
+            {% if user.is_admin_user %}
+            <a href="{% url 'task_edit' task.pk %}" class="btn btn-warning btn-sm" data-tooltip="Edit">✏️</a>
+            <a href="{% url 'task_delete' task.pk %}" class="btn btn-danger btn-sm" data-tooltip="Delete"
+               onclick="return confirmDelete('Delete task: {{ task.title }}?')">🗑</a>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon">📋</div>
+  <h3>No tasks found</h3>
+  <p>{% if search %}Try a different search term.{% else %}No tasks assigned yet.{% endif %}</p>
+  {% if user.is_admin_user %}
+  <a href="{% url 'task_create' %}" class="btn btn-primary" style="margin-top:16px">Create Task</a>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}
